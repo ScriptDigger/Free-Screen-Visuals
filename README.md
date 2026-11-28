@@ -1,95 +1,132 @@
-# Free-Screen-Visuals
+# Free Screen Visuals
 
-پخش‌کننده‌ی ماژولار ویدئوی YouTube به‌عنوان پس‌زمینه، با Overlay قابل شخصی‌سازی و ذخیره‌ی تنظیمات در Cookie.
+Free browser-based digital signage for Smart TVs. Play a YouTube video as the background and show a
+looping **price list / menu board**, **countdown**, **clock**, **title**, **info panel** or **your logo** on top.
+No install, no account. Settings are saved in the browser.
 
-## ساختار فایل‌ها
+**Live:** https://free-screen-visuals.github.io/
+
+## Files
 
 ```
-index.html               ← بدون تغییر؛ فقط فایل‌ها را بارگذاری می‌کند
-style/style.css          ← ظاهر رابط کاربری و پایه‌ی Overlay
-scripts/embeded-links.js ← لیست ویدئوها (Data.embeded_links)
-scripts/overlay-01.js    ← Countdown
-scripts/overlay-02.js    ← Center text
-scripts/overlay-03.js    ← Title (lower third)
-scripts/overlay-04.js    ← Info panel
-scripts/overlay-05.js    ← Clock
-scripts/overlay-06.js    ← Logo (تصویر لوگو + عنوان؛ تا وقتی تصویری تنظیم نشده Placeholder نشان می‌دهد)
-images/                  ← فایل‌های لوگوی خودتان را اینجا بگذارید
-start-server.bat / .sh   ← اجرای وب‌سرور محلی
-scripts/view.js          ← هسته: Toolbar، پنل‌ها، پخش ویدئو، رندر Overlay، Cookie
+index.html               page + SEO content (loads everything below)
+style/style.css          UI and overlay base styles
+scripts/embeded-links.js background video list   (Data.embeded_links)
+scripts/overlay-01.js    Countdown
+scripts/overlay-02.js    Center text
+scripts/overlay-03.js    Title (lower third)
+scripts/overlay-04.js    Info panel
+scripts/overlay-05.js    Clock
+scripts/overlay-06.js    Logo (upload or URL, placeholder when empty)
+scripts/overlay-07.js    Price list carousel (product photo, name, price, was-price, badge)
+scripts/view.js          core: toolbar, panels, player, overlay rendering, storage
+images/products/         sample product images used by the Price list defaults
+media/                   promo.mp4 (vertical, silent), poster, promo-narration.txt, YouTube upload text
+start-server.bat / .sh   local web server for testing
 ```
 
-## اجرا
+## Run locally
 
-صفحه را حتماً از طریق وب‌سرور باز کنید، نه با دوبار کلیک روی `index.html`:
+YouTube embeds need an HTTP Referer, so a page opened as `file://` shows **Error 153**.
+Serve the folder instead:
 
-- Windows: روی `start-server.bat` دوبار کلیک کنید.
+- Windows: double-click `start-server.bat`
 - macOS / Linux: `./start-server.sh`
-- سپس `http://localhost:8000` (خودکار باز می‌شود). هر دو اسکریپت به Python نیاز دارند.
+- then open http://localhost:8000 (both scripts need Python)
 
-یا پوشه را روی هر هاستی (GitHub Pages، Netlify، …) آپلود کنید.
+## Publish on GitHub Pages
 
-**چرا؟ Error 153:** YouTube فقط وقتی پخش می‌کند که مرورگر هدر HTTP Referer بفرستد. صفحه‌ای که با `file://` باز شده Referer ندارد و راهی برای اضافه کردنش نیست. برنامه در این حالت پیام راهنما نشان می‌دهد. روی http/https، برنامه `referrerpolicy` و پارامترهای `origin` و `widget_referrer` را خودش تنظیم می‌کند. اگر روی هاست هم خطای 153 دیدید، بررسی کنید سرور هدر `Referrer-Policy: no-referrer` نفرستد.
+The address `https://free-screen-visuals.github.io/` requires:
 
-Chrome برای `file://` کوکی هم ذخیره نمی‌کند (برنامه آن موقع از localStorage استفاده می‌کند).
+1. a GitHub account or organization named exactly **free-screen-visuals**,
+2. a repository named **free-screen-visuals.github.io** with these files at its root,
+3. Settings → Pages → Branch `main`, folder `/ (root)`.
 
-## اضافه کردن ویدئو
+Using another address? Replace `free-screen-visuals.github.io` in `index.html`, `sitemap.xml`,
+`robots.txt` and `media/youtube-upload.txt`.
 
-در `scripts/embeded-links.js` یک آیتم اضافه کنید:
+## Add a background video
+
+Add an entry to `scripts/embeded-links.js`:
 
 ```js
-{ id: 'rain', title: 'Rain on window', youtube: 'https://youtu.be/XXXXXXXXXXX',
-  channel: 'Channel name', channelUrl: 'https://www.youtube.com/@handle', start: 0, tags: ['Rain'] }
+{ id: 'fireplace', title: 'Cozy fireplace', youtube: 'https://youtu.be/XXXXXXXXXXX',
+  channel: 'Channel name', channelUrl: 'https://www.youtube.com/@handle', start: 0, tags: ['Cozy'] }
 ```
 
-`youtube` می‌تواند شناسه‌ی ۱۱ حرفی یا هر نوع لینک YouTube باشد. کاربر هم می‌تواند از پنل Background لینک دلخواه اضافه کند (تا ۶ لینک، در Cookie).
+Users can also paste their own YouTube links in the Background panel.
 
-## اضافه کردن Layout جدید
+## Add a layout
 
-۱. فایل `scripts/overlay-06.js` را بسازید.
-۲. یک خط `<script src="scripts/overlay-06.js"></script>` قبل از `view.js` به `index.html` اضافه کنید.
-هسته نیازی به تغییر ندارد.
+Create `scripts/overlay-08.js` and add `<script src="scripts/overlay-08.js"></script>` before `view.js`
+in `index.html`. The core does not change.
 
 ```js
 Data.overlays.push({
-    id: 'quote',                 // یکتا؛ کلاس .ov-quote روی خروجی قرار می‌گیرد
+    id: 'quote',                    // unique; output gets class .ov-quote
     name: 'Quote',
     icon: '❝',
     description: 'A centered quote.',
-    live: false,                 // true = هر ثانیه دوباره رندر شود (ساعت، شمارش معکوس)
+    live: false,                    // true = re-render every second (clocks, timers)
 
-    defaults: { quote: 'Stay curious.', author: '' },   // یا تابعی که شیء برمی‌گرداند
+    defaults: { quote: 'Stay curious.', author: '', photo: '' },
 
-    fields: [                    // کنترل‌های پنل Text به‌صورت خودکار ساخته می‌شوند
+    fields: [                       // Text panel controls are generated from this
         { key: 'quote', label: 'Quote', type: 'textarea', maxLength: 300 },
-        { key: 'author', label: 'Author', type: 'text' }
+        { key: 'author', label: 'Author', type: 'text' },
+        { key: 'photo', label: 'Photo', type: 'image' }       // upload from computer or URL
     ],
 
-    style: { position: 'center', scale: 1.1 },          // پیش‌فرض‌های پنل Style برای این Layout
-
-    css: '.ov-quote .q { font-size: 2em; }',            // CSS اختصاصی (خودکار تزریق می‌شود)
+    style: { position: 'center', scale: 1.1 },              // Style panel defaults for this layout
+    css: '.ov-quote .q { font-size: 2em; }',               // injected once
 
     render: function (s, h) {
         // s.text, s.style, s.display, s.video, s.now
-        // h.esc, h.text, h.lines, h.num, h.countdown, h.time, h.date, h.parseDate
-        return '<div class="q" dir="auto">' + h.text(s.text.quote) + '</div>';
+        var src = h.img(s.text.photo);
+        return (src ? '<img src="' + h.esc(src) + '">' : '') +
+               '<div class="q">' + h.text(s.text.quote) + '</div>';
     }
 });
 ```
 
-انواع field: `text`, `textarea`, `number`, `range`, `select`, `toggle`, `color`, `datetime`, `time`, `position`, `action`, `note`.
-`showIf` می‌تواند شیء (`{ mode: 'timer' }`) یا تابع باشد. همیشه متن کاربر را با `h.esc` یا `h.text` درج کنید.
+**Field types:** `text`, `textarea`, `number`, `range`, `select`, `toggle`, `color`, `datetime`, `time`,
+`position`, `image`, `list`, `action`, `note`. Use `showIf` (object or function) to show a field conditionally.
 
-## Cookie
+`list` holds repeating items (see the Price list layout): `itemFields`, `itemDefaults`, `itemTitle`,
+`maxItems`, `addLabel`.
 
-- نام: `fsv_n` + `fsv_0..n` (در صورت بزرگ بودن، داده چند تکه می‌شود؛ مخصوصاً برای متن فارسی).
-- انقضا: ۳۶۵ روز، `SameSite=Lax`، و `Secure` روی https.
-- داده‌ی نامعتبر یا نسخه‌ی قدیمی ← بارگذاری پیش‌فرض‌ها. هر مقدار جداگانه با schema اعتبارسنجی می‌شود.
-- متن و Style برای هر Layout جداگانه ذخیره می‌شوند.
+**Helpers (`h`):** `esc`, `text`, `lines`, `num`, `price(value, symbol)`, `img(value)`, `countdown`,
+`time`, `date`, `parseDate`. Always insert user text with `h.esc` or `h.text`.
 
-## میان‌برها
+## Storage
 
-- `Esc` بستن پنل · `F` تمام‌صفحه
-- Toolbar بعد از ۲٫۵ ثانیه بی‌حرکتی موس مخفی می‌شود (در تمام‌صفحه نشانگر موس هم مخفی می‌شود). برای برگرداندنش موس را به لبه‌ی بالای تصویر ببرید. وقتی پنل باز است مخفی نمی‌شود.
-- در موبایل دکمه‌ی `•••` گوشه‌ی تصویر جای Hover را می‌گیرد.
-- از کنسول: `FSV.state`, `FSV.reset()`
+- **Settings** live in cookies (`fsv_n`, `fsv_0…`), split into chunks when large, kept for 365 days,
+  `SameSite=Lax`, `Secure` on https. Invalid or outdated data falls back to defaults.
+- **Uploaded images** are resized (max 1600 px, WebP) and stored in the browser's IndexedDB
+  (`fsv-images`); settings only keep a short reference like `idb:k3f9a2`. Images no longer used by any
+  setting are deleted automatically. Everything stays on the user's device.
+- Text and style are saved separately for each layout.
+- **Save & load file:** the toolbar's *Save* panel downloads all settings plus uploaded images as one
+  `.json` file and loads it back later (another browser, another TV, or after clearing cookies).
+  *Reset all settings* lives there too.
+
+## SEO checklist
+
+Included: title/description, canonical, Open Graph + Twitter cards, JSON-LD (WebApplication, VideoObject,
+HowTo, FAQPage), readable content below the player, `robots.txt`, `sitemap.xml` (with video),
+`site.webmanifest`, icons, `og-image.png`, `.nojekyll`.
+
+After publishing:
+
+1. Add the site to **Google Search Console** (paste the verification tag at the marked spot in `<head>`)
+   and submit `sitemap.xml`. Do the same in **Bing Webmaster Tools** (also feeds DuckDuckGo and Yahoo).
+2. Record the voice-over from `media/promo-narration.txt`, add it to `media/promo.mp4`, and upload it as a
+   YouTube Short / Reel / TikTok with the text in `media/youtube-upload.txt`.
+3. Share the link where people ask about free signage: r/smallbusiness, r/digitalsignage, r/smarttv,
+   r/Twitch (starting-soon screens), Product Hunt, and local business groups. Links from other sites
+   are what move a new site up in Google.
+
+## Shortcuts
+
+`Esc` closes a panel · `F` fullscreen · the toolbar hides after 2.5 s without mouse movement (move to the
+top edge to bring it back) · on touch screens use the `•••` button · console: `FSV.state`, `FSV.reset()`

@@ -2,7 +2,8 @@
    Layout 06 — Logo
    Image logo with title and tagline. Shows a placeholder until a logo
    image is set (or when the image can't be loaded).
-   Tip: put your file in the images/ folder and use "images/my-logo.png".
+   Users can upload a logo from their computer (stored in the browser),
+   paste a URL, or use a path like "images/my-logo.png".
    ===================================================================== */
 
 Data.overlays.push({
@@ -22,7 +23,7 @@ Data.overlays.push({
     },
 
     fields: [
-        { key: 'image', label: 'Logo image URL', type: 'text', maxLength: 500, placeholder: 'images/logo.png or https://…', hint: 'Leave empty to show the placeholder. PNG with transparency or SVG works best.' },
+        { key: 'image', label: 'Logo image', type: 'image', hint: 'Upload from your computer or paste a link. PNG with transparency or SVG works best. Empty shows a placeholder.' },
         { key: 'title', label: 'Title', type: 'text', maxLength: 120 },
         { key: 'tagline', label: 'Tagline', type: 'text', maxLength: 160 },
         { key: 'arrangement', label: 'Arrangement', type: 'select', options: [['stack', 'Logo above text'], ['row', 'Logo beside text'], ['only', 'Logo only']] },
@@ -35,9 +36,8 @@ Data.overlays.push({
 
     render: function (s, h) {
         var t = s.text;
-        var src = String(t.image || '').trim();
-        // allow only http(s), relative paths and data:image URLs
-        var safe = src && !/^\s*javascript:/i.test(src) && (/^(https?:|data:image\/)/i.test(src) || !/^[a-z][a-z0-9+.-]*:/i.test(src));
+        var src = h.img(t.image);          // uploaded file, URL or path → usable src
+        var safe = !!src;
 
         var placeholder =
             '<span class="lg-ph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/>' +

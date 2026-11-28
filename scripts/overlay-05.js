@@ -11,17 +11,17 @@ Data.overlays.push({
     live: true,
 
     defaults: {
-        format: '24',
+        format: '12',
         seconds: false,
         showDate: true,
         caption: ''
     },
 
     fields: [
-        { key: 'format', label: 'Format', type: 'select', options: [['24', '24-hour'], ['12', '12-hour']] },
+        { key: 'format', label: 'Format', type: 'select', options: [['12', '12-hour (3:45 PM)'], ['24', '24-hour (15:45)']] },
         { key: 'seconds', label: 'Show seconds', type: 'toggle' },
         { key: 'showDate', label: 'Show date', type: 'toggle' },
-        { key: 'caption', label: 'Caption', type: 'text', maxLength: 140, placeholder: 'e.g. Tehran · Focus time' }
+        { key: 'caption', label: 'Caption', type: 'text', maxLength: 140, placeholder: 'e.g. Front desk · Open until 6 PM' }
     ],
 
     style: { position: 'center', scale: 1, weight: '300', font: 'grotesk', animation: 'fade' },

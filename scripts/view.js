@@ -30,7 +30,7 @@
 
     var FONTS = {
         inter:     { label: 'Inter',            css: "'Inter', 'Vazirmatn', system-ui, sans-serif" },
-        vazirmatn: { label: 'Vazirmatn (فارسی)', css: "'Vazirmatn', 'Inter', system-ui, sans-serif" },
+        vazirmatn: { label: 'Vazirmatn (Arabic script)', css: "'Vazirmatn', 'Inter', system-ui, sans-serif" },
         grotesk:   { label: 'Space Grotesk',    css: "'Space Grotesk', 'Vazirmatn', system-ui, sans-serif" },
         playfair:  { label: 'Playfair Display', css: "'Playfair Display', 'Vazirmatn', Georgia, serif" },
         bebas:     { label: 'Bebas Neue',       css: "'Bebas Neue', 'Vazirmatn', Impact, sans-serif" },
@@ -76,7 +76,7 @@
 
     var LOCALE_FIELD = {
         key: 'locale', label: 'Numbers & dates', type: 'select',
-        options: [['auto', 'Browser default'], ['en-US', 'English'], ['fa-IR', 'فارسی (شمسی)'], ['ar-EG', 'العربية'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['tr-TR', 'Türkçe']]
+        options: [['auto', 'Browser default'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['es-US', 'Spanish (US)'], ['fr-CA', 'French (Canada)'], ['de-DE', 'German'], ['fa-IR', 'Persian'], ['ar-EG', 'Arabic']]
     };
 
     var RATIOS = { '16:9': 16 / 9, '21:9': 21 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 };
@@ -87,10 +87,12 @@
         text: '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
         style: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/>',
         background: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+        file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3 3 3-3"/>',
         fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
         close: '<path d="M18 6 6 18M6 6l12 12"/>',
         more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
         trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+        upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
         edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>'
     };
 
@@ -223,6 +225,132 @@
     };
 
     /* -----------------------------------------------------------------
+       3b. Image store — pictures uploaded from the user's computer
+           Cookies are far too small for images, so uploaded files are
+           resized, kept in the browser's IndexedDB, and settings only
+           store a short reference such as "idb:k3f9a2".
+       ----------------------------------------------------------------- */
+
+    var ImageStore = (function () {
+        var DB_NAME = 'fsv-images', STORE = 'images';
+        var dbPromise = null, urls = {}, loading = {}, listeners = [];
+
+        function open() {
+            if (!dbPromise) {
+                dbPromise = new Promise(function (resolve, reject) {
+                    if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+                    var req = indexedDB.open(DB_NAME, 1);
+                    req.onupgradeneeded = function () { req.result.createObjectStore(STORE); };
+                    req.onsuccess = function () { resolve(req.result); };
+                    req.onerror = function () { reject(req.error); };
+                });
+            }
+            return dbPromise;
+        }
+
+        function run(mode, work) {
+            return open().then(function (db) {
+                return new Promise(function (resolve, reject) {
+                    var tx = db.transaction(STORE, mode), req = work(tx.objectStore(STORE));
+                    tx.oncomplete = function () { resolve(req ? req.result : undefined); };
+                    tx.onerror = tx.onabort = function () { reject(tx.error); };
+                });
+            });
+        }
+
+        /** Shrinks big photos (longest side 1600px) so storage stays small. Keeps SVG/GIF as-is. */
+        function prepare(file) {
+            if (!file || !/^image\//.test(file.type)) return Promise.reject(new Error('Please choose an image file.'));
+            if (file.size > 25 * 1024 * 1024) return Promise.reject(new Error('That image is larger than 25 MB.'));
+            if (/svg|gif/.test(file.type)) return Promise.resolve(file);
+            return new Promise(function (resolve, reject) {
+                var src = URL.createObjectURL(file), img = new Image();
+                img.onload = function () {
+                    var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    URL.revokeObjectURL(src);
+                    canvas.toBlob(function (blob) { blob ? resolve(blob) : resolve(file); }, 'image/webp', 0.86);
+                };
+                img.onerror = function () { URL.revokeObjectURL(src); reject(new Error('This image could not be read.')); };
+                img.src = src;
+            });
+        }
+
+        return {
+            /** Saves a File and resolves with its reference ("idb:…"). */
+            add: function (file) {
+                return prepare(file).then(function (blob) {
+                    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+                    return run('readwrite', function (s) { return s.put(blob, id); }).then(function () {
+                        urls[id] = URL.createObjectURL(blob);
+                        return 'idb:' + id;
+                    });
+                });
+            },
+            /** Returns a displayable URL for "idb:…" now, or '' while it loads (listeners fire when ready). */
+            url: function (ref) {
+                var id = String(ref).slice(4);
+                if (urls[id]) return urls[id];
+                if (!loading[id]) {
+                    loading[id] = true;
+                    run('readonly', function (s) { return s.get(id); }).then(function (blob) {
+                        urls[id] = blob ? URL.createObjectURL(blob) : 'missing';
+                        listeners.forEach(function (fn) { fn(); });
+                    }).catch(function () { urls[id] = 'missing'; });
+                }
+                return '';
+            },
+            onReady: function (fn) { listeners.push(fn); },
+            /** Raw blob of an uploaded image ("idb:…"), or null. */
+            getBlob: function (ref) {
+                return run('readonly', function (s) { return s.get(String(ref).slice(4)); }).catch(function () { return null; });
+            },
+            /** Stores a blob under a given reference (used when loading a settings file). */
+            putBlob: function (ref, blob) {
+                var id = String(ref).slice(4);
+                return run('readwrite', function (s) { return s.put(blob, id); }).then(function () {
+                    if (urls[id] && urls[id] !== 'missing') URL.revokeObjectURL(urls[id]);
+                    urls[id] = URL.createObjectURL(blob);
+                });
+            },
+            /** Deletes stored images that no setting refers to any more. */
+            collect: function (usedRefs) {
+                var used = {};
+                usedRefs.forEach(function (r) { used[r.slice(4)] = true; });
+                run('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
+                    var unused = (keys || []).filter(function (k) { return !used[k]; });
+                    if (!unused.length) return;
+                    return run('readwrite', function (s) { unused.forEach(function (k) { s.delete(k); }); return null; }).then(function () {
+                        unused.forEach(function (k) { if (urls[k] && urls[k] !== 'missing') URL.revokeObjectURL(urls[k]); delete urls[k]; });
+                    });
+                }).catch(function () { /* storage unavailable */ });
+            }
+        };
+    })();
+
+    var IMAGE_REF = /^idb:[a-z0-9]+$/;
+
+    /** Accepts http(s) URLs, relative paths, data:image URLs and uploaded-image references. */
+    function isSafeImageValue(v) {
+        if (typeof v !== 'string') return false;
+        v = v.trim();
+        if (!v) return true;
+        if (IMAGE_REF.test(v)) return true;
+        if (/^(https?:|data:image\/|blob:)/i.test(v)) return true;
+        return !/^[a-z][a-z0-9+.-]*:/i.test(v);    // relative path, no other scheme
+    }
+
+    /** Turns a stored image value into something an <img src> can use ('' if not ready/invalid). */
+    function resolveImage(v) {
+        if (!v || !isSafeImageValue(v)) return '';
+        v = String(v).trim();
+        if (IMAGE_REF.test(v)) { var u = ImageStore.url(v); return u === 'missing' ? '' : u; }
+        return v;
+    }
+
+    /* -----------------------------------------------------------------
        4. Registries — videos and layouts coming from the other files
        ----------------------------------------------------------------- */
 
@@ -324,9 +452,25 @@
                 return opts.indexOf(String(value)) !== -1 ? String(value) : fallback;
             case 'position':
                 return /^(top|middle|bottom)-(left|center|right)$|^center$/.test(value) ? value : fallback;
+            case 'image':
+                return typeof value === 'string' && value.length <= 2000 && isSafeImageValue(value) ? value.trim() : fallback;
+            case 'list':
+                if (!Array.isArray(value)) return fallback;
+                return value.filter(isPlainObject).slice(0, field.maxItems || 20).map(function (item) {
+                    return cleanGroup(field.itemFields || [], item, listItemDefaults(field));
+                });
             default:
                 return value;
         }
+    }
+
+    function listItemDefaults(field) {
+        var d = typeof field.itemDefaults === 'function' ? field.itemDefaults() : field.itemDefaults;
+        if (!isPlainObject(d)) {
+            d = {};
+            (field.itemFields || []).forEach(function (f) { d[f.key] = f.type === 'toggle' ? false : (f.type === 'number' || f.type === 'range' ? (f.min || 0) : ''); });
+        }
+        return clone(d);
     }
 
     function cleanGroup(fields, stored, defaults) {
@@ -395,7 +539,16 @@
         return state.layouts[layout.id];
     }
 
-    var persist = debounce(function () { Store.save(state); }, 250);
+    var persist = debounce(function () {
+        Store.save(state);
+        collectImages();
+    }, 250);
+
+    /** Removes uploaded images that are no longer used by any setting. */
+    var collectImages = debounce(function () {
+        var refs = JSON.stringify(state).match(/idb:[a-z0-9]+/g) || [];
+        ImageStore.collect(refs);
+    }, 3000);
 
     /* -----------------------------------------------------------------
        6. Helpers handed to every layout's render()
@@ -451,7 +604,21 @@
                 try { return date.toLocaleDateString(locale, { dateStyle: style || 'full' }); } catch (e) { return date.toDateString(); }
             },
             /** Parses a datetime-local string ("2026-12-31T23:59") to ms, or NaN. */
-            parseDate: function (s) { return s ? new Date(s).getTime() : NaN; }
+            parseDate: function (s) { return s ? new Date(s).getTime() : NaN; },
+            /** Image value (URL, path or uploaded "idb:…") → src for <img>, or '' when empty/loading/invalid. */
+            img: resolveImage,
+            /** Formats a price: number-like text gets the currency symbol, other text is kept as typed. */
+            price: function (value, symbol) {
+                var s = String(value == null ? '' : value).trim();
+                if (!s) return '';
+                var n = Number(s.replace(/[,\s]/g, ''));
+                if (!isFinite(n) || !/^[\d.,\s]+$/.test(s)) return s;
+                var digits = Math.round(n * 100) % 100 === 0 && !/\.\d/.test(s) ? 0 : 2;
+                var out;
+                try { out = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(n); }
+                catch (e) { out = n.toFixed(digits); }
+                return (symbol || '') + out;
+            }
         };
     }
 
@@ -511,6 +678,7 @@
             '<button class="fsv-tool" data-panel="text" type="button" title="Edit overlay text">' + icon('text') + '<span>Text</span></button>' +
             '<button class="fsv-tool" data-panel="style" type="button" title="Fonts, colors, position and animation">' + icon('style') + '<span>Style</span></button>' +
             '<button class="fsv-tool" data-panel="background" type="button" title="Background video and display">' + icon('background') + '<span>Background</span></button>' +
+            '<button class="fsv-tool" data-panel="file" type="button" title="Save your setup to a file, or load one">' + icon('file') + '<span>Save</span></button>' +
             '<span class="fsv-tool-sep"></span>' +
             '<button class="fsv-tool fsv-tool-icon" data-tool="fullscreen" type="button" title="Fullscreen (F)">' + icon('fullscreen') + '</button>';
 
@@ -537,7 +705,8 @@
 
         ui.app.appendChild(ui.stage);
         ui.app.appendChild(ui.caption);
-        document.body.appendChild(ui.app);
+        // the player goes first; static page content (about, FAQ) stays below it
+        document.body.insertBefore(ui.app, document.body.firstChild);
     }
 
     /* -----------------------------------------------------------------
@@ -697,6 +866,12 @@
                 row.appendChild(btn);
                 return row;
 
+            case 'image':
+                return buildImageControl(field, value, onChange, row);
+
+            case 'list':
+                return buildListControl(field, value, onChange, row);
+
             case 'textarea':
                 row.innerHTML = label + '<textarea class="fsv-input" id="' + id + '" rows="' + (field.rows || 3) + '" dir="auto"></textarea>';
                 break;
@@ -756,7 +931,10 @@
             });
         } else if (field.type === 'range') {
             var out = row.querySelector('output');
-            var show = function (v) { out.textContent = (field.unit === '%' || field.unit === '×' ? (+v).toFixed(field.step < 1 ? (field.step < 0.1 ? 2 : 1) : 0) : Math.round(v * 100) + '%') + (field.unit === '' ? '' : field.unit || ''); };
+            var show = function (v) {
+                var dec = field.step < 1 ? (field.step < 0.1 ? 2 : 1) : 0;
+                out.textContent = field.unit === '' ? Math.round(v * 100) + '%' : (+v).toFixed(dec) + (field.unit || '');
+            };
             input.value = value; show(value);
             input.addEventListener('input', function () { show(input.value); onChange(+input.value, { live: true }); });
         } else if (field.type === 'color') {
@@ -781,6 +959,127 @@
         return row;
     }
 
+    /** Image picker: upload from the computer (stored on this device) or paste a URL. */
+    function buildImageControl(field, value, onChange, row) {
+        row.innerHTML =
+            (field.label ? '<div class="fsv-label">' + esc(field.label) + '</div>' : '') +
+            '<div class="fsv-image">' +
+            '<div class="fsv-image-preview"><img alt=""><span>No image</span></div>' +
+            '<div class="fsv-image-actions">' +
+            '<button type="button" class="fsv-btn fsv-btn-secondary" data-upload>' + icon('upload') + 'Upload image</button>' +
+            '<button type="button" class="fsv-btn fsv-btn-ghost" data-clear>Remove</button>' +
+            '<input type="file" accept="image/*" hidden>' +
+            '</div></div>' +
+            '<input class="fsv-input fsv-image-url" type="text" placeholder="…or paste an image URL" spellcheck="false">' +
+            '<p class="fsv-hint fsv-image-msg"></p>';
+        var img = row.querySelector('img'), file = row.querySelector('input[type=file]');
+        var urlInput = row.querySelector('.fsv-image-url'), msg = row.querySelector('.fsv-image-msg');
+        var uploadBtn = row.querySelector('[data-upload]'), clearBtn = row.querySelector('[data-clear]');
+        var current = value || '';
+
+        function show(v) {
+            current = v || '';
+            var isUpload = IMAGE_REF.test(current);
+            urlInput.value = isUpload ? '' : current;
+            urlInput.placeholder = isUpload ? 'Uploaded from this device' : '…or paste an image URL';
+            clearBtn.hidden = !current;
+            var src = resolveImage(current);
+            row.classList.toggle('has-image', !!src);
+            if (src) img.src = src; else img.removeAttribute('src');
+            if (isUpload && !src) setTimeout(function () { if (current === v) show(v); }, 300); // still loading
+        }
+        img.onerror = function () { row.classList.remove('has-image'); };
+        uploadBtn.addEventListener('click', function () { file.click(); });
+        file.addEventListener('change', function () {
+            var f = file.files && file.files[0];
+            file.value = '';
+            if (!f) return;
+            msg.textContent = 'Saving…';
+            uploadBtn.disabled = true;
+            ImageStore.add(f).then(function (ref) {
+                msg.textContent = 'Saved in this browser — it stays on this device.';
+                show(ref);
+                onChange(ref, {});
+            }).catch(function (err) {
+                msg.textContent = err && err.message ? err.message : 'The image could not be saved.';
+            }).then(function () { uploadBtn.disabled = false; });
+        });
+        clearBtn.addEventListener('click', function () { msg.textContent = ''; show(''); onChange('', {}); });
+        urlInput.addEventListener('change', function () {
+            var v = urlInput.value.trim();
+            if (!isSafeImageValue(v)) { msg.textContent = 'Use an https:// link or a path like images/logo.png'; return; }
+            msg.textContent = '';
+            show(v);
+            onChange(v, {});
+        });
+        if (field.hint) row.appendChild(el('p', 'fsv-hint', esc(field.hint)));
+        show(current);
+        return row;
+    }
+
+    /** Repeating group of fields (e.g. products): add, remove, reorder, collapse. */
+    function buildListControl(field, value, onChange, row) {
+        var items = Array.isArray(value) ? value : [];
+        var max = field.maxItems || 20;
+        row.innerHTML = (field.label ? '<div class="fsv-label">' + esc(field.label) + '</div>' : '') +
+            '<div class="fsv-list"></div>' +
+            '<button type="button" class="fsv-btn fsv-btn-secondary fsv-btn-block fsv-list-add">+ ' + esc(field.addLabel || 'Add item') + '</button>';
+        var list = row.querySelector('.fsv-list'), addBtn = row.querySelector('.fsv-list-add');
+        var openIndex = -1;
+
+        function title(item, i) {
+            var t = field.itemTitle ? String(item[field.itemTitle] || '').trim() : '';
+            return (i + 1) + '. ' + (t || (field.itemName || 'Item'));
+        }
+        function changed(live) { onChange(items, { live: !!live, inPlace: true }); }
+        function draw() {
+            list.innerHTML = '';
+            items.forEach(function (item, i) {
+                var card = el('details', 'fsv-list-item');
+                if (i === openIndex) card.open = true;
+                card.innerHTML = '<summary><span class="fsv-list-title" dir="auto"></span>' +
+                    '<span class="fsv-list-tools">' +
+                    '<button type="button" data-act="up" title="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+                    '<button type="button" data-act="down" title="Move down"' + (i === items.length - 1 ? ' disabled' : '') + '>↓</button>' +
+                    '<button type="button" data-act="del" title="Remove">' + icon('trash') + '</button></span></summary>';
+                var titleEl = card.querySelector('.fsv-list-title');
+                titleEl.textContent = title(item, i);
+                card.appendChild(buildForm(field.itemFields || [], item, function (f, meta) {
+                    titleEl.textContent = title(item, i);
+                    changed(meta.live);
+                }));
+                card.addEventListener('toggle', function () { if (card.open) openIndex = i; else if (openIndex === i) openIndex = -1; });
+                card.querySelector('.fsv-list-tools').addEventListener('click', function (e) {
+                    var b = e.target.closest('[data-act]');
+                    if (!b) return;
+                    e.preventDefault();
+                    var act = b.getAttribute('data-act');
+                    if (act === 'del') { items.splice(i, 1); openIndex = -1; }
+                    else {
+                        var j = act === 'up' ? i - 1 : i + 1;
+                        if (j < 0 || j >= items.length) return;
+                        var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+                        openIndex = openIndex === i ? j : openIndex;
+                    }
+                    draw(); changed();
+                });
+                list.appendChild(card);
+            });
+            if (!items.length) list.appendChild(el('p', 'fsv-note', 'Nothing here yet.'));
+            addBtn.disabled = items.length >= max;
+            addBtn.textContent = items.length >= max ? 'Maximum ' + max + ' items' : '+ ' + (field.addLabel || 'Add item');
+        }
+        addBtn.addEventListener('click', function () {
+            if (items.length >= max) return;
+            items.push(listItemDefaults(field));
+            openIndex = items.length - 1;
+            draw(); changed();
+        });
+        if (field.hint) row.appendChild(el('p', 'fsv-hint', esc(field.hint)));
+        draw();
+        return row;
+    }
+
     /** Builds a group of controls bound to an object; rebuilds conditional rows. */
     function buildForm(fields, target, onAfterChange) {
         var wrap = el('div', 'fsv-form');
@@ -797,6 +1096,8 @@
                 if (meta.action) {
                     var patch = typeof f.action === 'function' ? f.action(Object.assign({}, target)) : null;
                     if (isPlainObject(patch)) Object.assign(target, patch);
+                } else if (meta.inPlace) {
+                    target[f.key] = value;              // list edited in place (already clean)
                 } else {
                     target[f.key] = cleanValue(f, value, target[f.key]);
                 }
@@ -953,14 +1254,119 @@
                 applyDisplay();
                 if (f.key === 'muted' || f.key === 'controls' || f.key === 'fit') loadVideo();
             }));
+        }
+
+        else if (name === 'file') {
+            body = panelShell('Save & load', 'Keep your whole setup in a file');
+            var sec = section(body);
+            sec.innerHTML =
+                '<p class="fsv-note">Settings are saved in this browser automatically. Save them to a file to keep a backup, ' +
+                'or to set up another TV or computer in one step. Uploaded photos and logos are included.</p>' +
+                '<div class="fsv-file-actions">' +
+                '<button type="button" class="fsv-btn fsv-btn-primary" data-export>' + icon('file') + 'Save to file</button>' +
+                '<button type="button" class="fsv-btn fsv-btn-secondary" data-import>Load from file</button>' +
+                '<input type="file" accept=".json,application/json" hidden></div>' +
+                '<p class="fsv-hint fsv-file-msg" aria-live="polite"></p>';
+            var msg = sec.querySelector('.fsv-file-msg'), input = sec.querySelector('input[type=file]');
+            var exportBtn = sec.querySelector('[data-export]');
+            exportBtn.addEventListener('click', function () {
+                exportBtn.disabled = true;
+                msg.textContent = 'Preparing file…';
+                exportSettings().then(function (info) {
+                    msg.textContent = 'Saved “' + info.name + '”' + (info.images ? ' with ' + info.images + ' image' + (info.images > 1 ? 's' : '') : '') + '.';
+                }).catch(function (err) {
+                    msg.textContent = 'Could not create the file: ' + (err && err.message || err);
+                }).then(function () { exportBtn.disabled = false; });
+            });
+            sec.querySelector('[data-import]').addEventListener('click', function () { input.click(); });
+            input.addEventListener('change', function () {
+                var f = input.files && input.files[0];
+                input.value = '';
+                if (!f) return;
+                msg.textContent = 'Loading…';
+                importSettings(f).then(function () {
+                    renderPanel();
+                    var m = ui.panel.querySelector('.fsv-file-msg');
+                    if (m) m.textContent = 'Settings loaded from “' + f.name + '”.';
+                }).catch(function (err) {
+                    msg.textContent = err && err.message ? err.message : 'This file could not be loaded.';
+                });
+            });
             footer(body, 'Reset all settings', function () {
-                if (!confirm('Reset every layout, text and display setting?')) return;
+                if (!confirm('Reset every layout, text, photo and display setting in this browser?')) return;
                 Store.clear();
                 state = defaultState();
+                Data.user_data = state;
+                persist();
                 applyDisplay(); loadVideo(); renderOverlay(true); renderCaption(); renderPanel();
             });
         }
         positionPanel();
+    }
+
+    /* -----------------------------------------------------------------
+       10b. Settings file — export / import (JSON, images embedded)
+       ----------------------------------------------------------------- */
+
+    var FILE_APP = 'free-screen-visuals';
+
+    function blobToDataUrl(blob) {
+        return new Promise(function (resolve, reject) {
+            var r = new FileReader();
+            r.onload = function () { resolve(r.result); };
+            r.onerror = function () { reject(r.error); };
+            r.readAsDataURL(blob);
+        });
+    }
+
+    function dataUrlToBlob(url) {
+        var m = /^data:([^;,]+)?(;base64)?,(.*)$/.exec(url);
+        if (!m || !/^image\//.test(m[1] || '')) throw new Error('bad image');
+        var raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+        var bytes = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        return new Blob([bytes], { type: m[1] });
+    }
+
+    /** Downloads every setting plus uploaded images as one .json file. */
+    function exportSettings() {
+        var refs = (JSON.stringify(state).match(/idb:[a-z0-9]+/g) || []).filter(function (r, i, a) { return a.indexOf(r) === i; });
+        return Promise.all(refs.map(function (ref) {
+            return ImageStore.getBlob(ref).then(function (blob) { return blob ? blobToDataUrl(blob).then(function (d) { return [ref, d]; }) : null; });
+        })).then(function (pairs) {
+            var images = {};
+            pairs.forEach(function (p) { if (p) images[p[0]] = p[1]; });
+            var payload = { app: FILE_APP, kind: 'settings', version: STATE_VERSION, savedAt: new Date().toISOString(), state: state, images: images };
+            var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
+            var name = 'free-screen-visuals-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+            var url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+            var a = document.createElement('a');
+            a.href = url; a.download = name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+            return { name: name, images: Object.keys(images).length };
+        });
+    }
+
+    /** Reads a settings file, restores its images, validates and applies it. */
+    function importSettings(file) {
+        if (file.size > 60 * 1024 * 1024) return Promise.reject(new Error('That file is too large to be a settings file.'));
+        return file.text().then(function (text) {
+            var data;
+            try { data = JSON.parse(text); } catch (e) { throw new Error('This is not a Free Screen Visuals settings file.'); }
+            if (!isPlainObject(data) || data.app !== FILE_APP || !isPlainObject(data.state)) throw new Error('This is not a Free Screen Visuals settings file.');
+            if (data.version !== STATE_VERSION) throw new Error('This settings file is from a different version of the app.');
+            var images = isPlainObject(data.images) ? data.images : {};
+            var jobs = Object.keys(images).filter(function (ref) { return IMAGE_REF.test(ref) && typeof images[ref] === 'string'; }).map(function (ref) {
+                try { return ImageStore.putBlob(ref, dataUrlToBlob(images[ref])); } catch (e) { return Promise.resolve(); }
+            });
+            return Promise.all(jobs).then(function () {
+                state = sanitizeState(data.state);
+                Data.user_data = state;
+                Store.save(state);
+                applyDisplay(); loadVideo(); renderOverlay(true); renderCaption();
+            });
+        });
     }
 
     /* -----------------------------------------------------------------
@@ -1148,6 +1554,7 @@
         renderOverlay(true);
         renderCaption();
         startTicker();
+        ImageStore.onReady(debounce(function () { renderOverlay(false); }, 50));
 
         if ('ResizeObserver' in window) new ResizeObserver(fitVideo).observe(ui.screen);
         else window.addEventListener('resize', fitVideo);
