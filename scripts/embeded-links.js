@@ -1,42 +1,42 @@
-/* =====================================================================
-   Free-Screen-Visuals — Video list
-   ---------------------------------------------------------------------
-   Add, remove or edit background videos here. No other file needs to
-   change. Each entry:
-
-     id          unique key (used to remember the user's choice)
-     title       name shown in the Background panel
-     youtube     a YouTube ID *or* any YouTube link
-                 (watch?v=…, youtu.be/…, /embed/…, /live/…, /shorts/…)
-     channel     channel name (optional)
-     channelUrl  link used by the "Channel" toolbar button (optional —
-                 falls back to the video page on YouTube)
-     start       start time in seconds (optional)
-     tags        short labels shown under the title (optional)
-   ===================================================================== */
-
 Data.embeded_links.push(
     {
         id: 'lofi-study',
-        title: 'Lofi hip hop radio — beats to relax/study to',
-        youtube: 'jfKfPfyJRdk',
-        channel: 'Lofi Girl',
-        channelUrl: 'https://www.youtube.com/@LofiGirl',
+        title: 'Neon Light Tunnel Free VJ Loops',
+        youtube: 'G1izNMNb8F4',
+        channel: 'ّFree Screen Visuals',
+        channelUrl: 'https://www.youtube.com/channel/UC1bHFV5zr34owMTmipagKzQ',
         tags: ['Live', 'Lofi']
     },
     {
         id: 'synthwave',
-        title: 'Synthwave radio — beats to chill/game to',
-        youtube: '4xDzrJKXOOY',
-        channel: 'Lofi Girl',
-        channelUrl: 'https://www.youtube.com/@LofiGirl',
+        title: '4K Disco VJ Loop',
+        youtube: '3eoUbJD7XMM',
+        channel: 'ّFree Screen Visuals',
+        channelUrl: 'https://www.youtube.com/channel/UC1bHFV5zr34owMTmipagKzQ',
         tags: ['Live', 'Synthwave']
     },
     {
-        id: 'costa-rica-4k',
-        title: 'Costa Rica in 4K',
-        youtube: 'https://www.youtube.com/watch?v=LXb3EKWsInQ',
-        channel: 'Jacob + Katie Schwarz',
+        id: 'dance-4k',
+        title: 'dance in 4K',
+        youtube: 't9Bxl2VktCA',
+        channel: 'ّFree Screen Visuals',
+         channelUrl: 'https://www.youtube.com/channel/UC1bHFV5zr34owMTmipagKzQ',
+        tags: ['Nature', '4K']
+    },
+        {
+        id: 'intense-lights',
+        title: 'Intense White Lights & Epic Laser Show',
+        youtube: 'obZFEhP60PA',
+        channel: 'ّFree Screen Visuals',
+         channelUrl: 'https://www.youtube.com/channel/UC1bHFV5zr34owMTmipagKzQ',
+        tags: ['Nature', '4K']
+    },
+        {
+        id: 'blinking-geometric',
+        title: '4K Blinking Geometric Laser VJ ',
+        youtube: 'zOBB_N0B3Dc',
+        channel: 'ّFree Screen Visuals',
+         channelUrl: 'https://www.youtube.com/channel/UC1bHFV5zr34owMTmipagKzQ',
         tags: ['Nature', '4K']
     }
 );
