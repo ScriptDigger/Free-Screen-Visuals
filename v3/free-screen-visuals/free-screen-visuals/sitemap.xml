@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://free-screen-visuals.github.io/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://free-screen-visuals.github.io/og-image.png</image:loc>
+    </image:image>
+    <video:video>
+      <video:thumbnail_loc>https://free-screen-visuals.github.io/media/promo-poster.jpg</video:thumbnail_loc>
+      <video:title>Free Screen Visuals – Every screen can sell</video:title>
+      <video:description>Put a looping menu board, countdown, clock or your logo on your Smart TV over a live video background – free, right in the browser.</video:description>
+      <video:content_loc>https://free-screen-visuals.github.io/media/promo.mp4</video:content_loc>
+      <video:duration>37</video:duration>
+      <video:publication_date>2026-11-27T12:00:00-08:00</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+    </video:video>
+  </url>
+</urlset>
